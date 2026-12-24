@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Commute">
+  <meta name="color-scheme" content="light dark">
+  <title>Commute</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="route">
+      <h1 id="route">Home → Wynyard</h1>
+      <button type="button" id="swap" aria-label="Swap direction">⇄</button>
+    </div>
+    <div class="leave">
+      <select id="mode" aria-label="When">
+        <option value="now">Leave now</option>
+        <option value="leave">Leave at</option>
+        <option value="arrive">Arrive by</option>
+      </select>
+      <input type="time" id="planAt" aria-label="Time">
+    </div>
+    <div class="status">
+      <span id="updated">Loading…</span>
+      <button type="button" id="refresh">Refresh</button>
+    </div>
+    <button type="button" id="netline" class="netline">Checking network…</button>
+    <button type="button" id="works" class="netline banner warn" hidden></button>
+  </header>
+
+  <main>
+    <div id="car" hidden>
+      <span>Car is at</span>
+      <div class="chips" id="carChips"></div>
+    </div>
+    <p id="error" class="card bad" hidden></p>
+    <section id="verdict"></section>
+    <section id="options"></section>
+    <section id="scout" hidden></section>
+    <section id="health"></section>
+    <details id="settings" class="card">
+      <summary>Drive, parking and walk times</summary>
+      <div id="fields"></div>
+    </details>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
