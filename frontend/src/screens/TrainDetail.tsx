@@ -1,6 +1,6 @@
 import { LineChain } from '../components/LineBadge';
 import { StopList } from '../components/StopList';
-import { useSwipe } from '../hooks';
+import { useSwipePager } from '../hooks';
 import { buildItems } from '../stops';
 import { clock } from '../time';
 import type { Trip } from '../transit';
@@ -13,12 +13,28 @@ interface Props {
 }
 
 export function TrainDetail({ trip, prev, next, now }: Props) {
-  const toWork = trip.direction === 'work';
   // Replaces the history entry, so Back still goes to the list after swiping through trains.
-  const go = (t?: Trip) => t && location.replace(`#/train/${encodeURIComponent(t.id)}`);
-  const swipe = useSwipe(() => go(next), () => go(prev));
+  const go = (t: Trip) => () => location.replace(`#/train/${encodeURIComponent(t.id)}`);
+  const pager = useSwipePager(trip.id, next && go(next), prev && go(prev));
+
+  // The trains either side sit just off screen, ready to be dragged in.
   return (
-    <div className="screen detail" {...swipe}>
+    <div className="screen detail" {...pager.handlers}>
+      <div className="track" ref={pager.track}>
+        {[prev, trip, next].map((t, i) => t && (
+          <div key={t.id} className="pane" style={{ left: `${(i - 1) * 100}%` }} inert={i !== 1}>
+            <Stops trip={t} now={now} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Stops({ trip, now }: { trip: Trip; now: number }) {
+  const toWork = trip.direction === 'work';
+  return (
+    <>
       <header className="detail-head">
         <a className="back" href="#/" aria-label="Back to trains">‹</a>
         <div className="head-text">
@@ -34,7 +50,6 @@ export function TrainDetail({ trip, prev, next, now }: Props) {
       <div className="scroll">
         <StopList items={buildItems(trip, now)} />
       </div>
-
-    </div>
+    </>
   );
 }

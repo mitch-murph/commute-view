@@ -107,21 +107,66 @@ export function useNearView(onNear: () => void, busy: boolean) {
   return ref;
 }
 
-/** Horizontal swipe handlers. Vertical scrolling is left alone. */
-export function useSwipe(onLeft: () => void, onRight: () => void) {
-  const from = useRef<{ x: number; y: number } | null>(null);
-  return {
+/**
+ * Drags the element given `track` sideways with the finger. Letting go past halfway, or with a
+ * flick, carries on and calls `onLeft` or `onRight`; otherwise it springs back. Vertical
+ * scrolling is left alone. `page` identifies what is showing, so the track recentres when it changes.
+ */
+export function useSwipePager(page: string, onLeft?: () => void, onRight?: () => void) {
+  const track = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; y: number; at: number; dx: number; sideways?: boolean } | null>(null);
+  const settling = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const move = (x: string, animate: boolean) => {
+    const el = track.current;
+    if (!el) return;
+    el.style.transition = animate ? `transform ${SETTLE_MS}ms ease-out` : 'none';
+    el.style.transform = x && `translateX(${x})`;
+  };
+
+  useLayoutEffect(() => {
+    clearTimeout(settling.current);
+    settling.current = undefined;
+    move('', false);
+  }, [page]);
+  useEffect(() => () => clearTimeout(settling.current), []);
+
+  const release = (cancelled: boolean) => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d?.sideways) return;
+    const go = d.dx < 0 ? onLeft : onRight;
+    const flick = Math.abs(d.dx) > 30 && Math.abs(d.dx) / (Date.now() - d.at) > 0.5;
+    if (cancelled || !go || !(flick || Math.abs(d.dx) > track.current!.clientWidth / 2)) return move('', true);
+    move(d.dx < 0 ? '-100%' : '100%', true);
+    settling.current = setTimeout(() => { settling.current = undefined; go(); }, SETTLE_MS);
+  };
+
+  const handlers = {
     onTouchStart: (e: TouchEvent) => {
       const { clientX: x, clientY: y } = e.touches[0];
       // The screen edges belong to the phone's own back gesture, and two fingers to zoom.
-      from.current = e.touches.length === 1 && x > 24 && x < innerWidth - 24 ? { x, y } : null;
+      const ok = !settling.current && e.touches.length === 1 && x > 24 && x < innerWidth - 24;
+      if (!ok) release(true);
+      drag.current = ok ? { x, y, at: Date.now(), dx: 0 } : null;
     },
-    onTouchEnd: (e: TouchEvent) => {
-      if (!from.current) return;
-      const dx = e.changedTouches[0].clientX - from.current.x;
-      const dy = e.changedTouches[0].clientY - from.current.y;
-      from.current = null;
-      if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) (dx < 0 ? onLeft : onRight)();
+    onTouchMove: (e: TouchEvent) => {
+      const d = drag.current;
+      if (!d) return;
+      const dx = e.touches[0].clientX - d.x;
+      const dy = e.touches[0].clientY - d.y;
+      // The first few pixels decide whether this is a swipe or a scroll.
+      if (d.sideways === undefined && Math.hypot(dx, dy) > 10) d.sideways = Math.abs(dx) > Math.abs(dy);
+      if (!d.sideways) return;
+      d.dx = dx;
+      // Heavy resistance where there is no further train.
+      move(`${(dx < 0 ? onLeft : onRight) ? dx : dx / 4}px`, false);
     },
+    onTouchEnd: () => release(false),
+    onTouchCancel: () => release(true),
   };
+
+  return { track, handlers };
 }
+
+const SETTLE_MS = 200;

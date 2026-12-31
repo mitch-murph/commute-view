@@ -65,7 +65,7 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
 
 /* Trip rows */
 .row {
-  display: grid; grid-template-columns: 84px minmax(0, 1fr) 62px; gap: 8px; align-items: center;
+  display: grid; grid-template-columns: 84px minmax(0, 1fr) 108px; gap: 8px; align-items: center;
   min-height: 58px; padding: 4px 12px; border-bottom: 1px solid var(--line);
 }
 .row.best { background: var(--sel); }
@@ -86,9 +86,9 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
 .warn-text { color: var(--late); font-size: 13px; font-weight: 600; }
 .sub-line { display: flex; gap: 8px; white-space: nowrap; overflow: hidden; font-size: 13px; color: var(--sub); }
 .status { font-weight: 600; }
-.arr { text-align: right; }
+.arr { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
 .arr-time { font: 600 19px var(--cond); }
-.arr-label { font-size: 12px; color: var(--sub); }
+.duration { font: 700 17px var(--cond); color: var(--sub); white-space: nowrap; }
 
 .bus-row { display: flex; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
 .bus-row a { text-decoration: underline; }
@@ -114,6 +114,9 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
 .swap { font-size: 14px; }
 
 /* Train detail */
+.detail { position: relative; touch-action: pan-y; }
+.detail .track { position: relative; flex: 1; min-height: 0; }
+.pane { position: absolute; top: 0; bottom: 0; width: 100%; display: flex; flex-direction: column; background: var(--bg); }
 .detail .scroll { touch-action: pan-y; padding-bottom: env(safe-area-inset-bottom); }
 .detail-head { flex: none; display: flex; gap: 8px; align-items: center; padding: 8px 12px 8px 4px; border-bottom: 1px solid var(--line); }
 .back { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; font-size: 30px; }

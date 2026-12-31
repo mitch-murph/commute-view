@@ -7,6 +7,9 @@ import { access, loadStation, mergeTrips, type Direction, type PlanQuery, type T
 
 export type Mode = 'now' | 'leave' | 'arrive';
 
+/** How far back "Leave now" goes. */
+const PAST = 120 * MIN;
+
 /** How far infinite scroll goes: a batch is 10 trips per station, so this is several hours. */
 const MAX_PAGES = 5;
 
@@ -30,7 +33,7 @@ export function useCommute() {
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const run = useRef(0);
   const alertsAt = useRef(0);
-  const cache = useRef(new Map<string, Batch>()); // batches after the first, by station and number
+  const cache = useRef(new Map<string, Batch>()); // the past and later batches, by station and number
 
   const load = useCallback(async () => {
     const mine = ++run.current;
@@ -42,26 +45,46 @@ export function useCommute() {
     const batches = cache.current;
     const paging = !(mode === 'arrive' && direction === 'work'); // nothing to add after a deadline
 
-    // The first batch is fetched every time, for live times. Later ones are only refreshed now and then.
+    // The first batch is fetched every time, for live times. The rest are only refreshed now and then.
     const lists = await Promise.all(stations.map(async s => {
       const offset = direction === 'work' ? access(s) : config.walkMins;
-      const base = mode === 'now' ? t - 20 * MIN : plan.at + offset * MIN;
+      const base = mode === 'now' ? t - 5 * MIN : plan.at + offset * MIN;
+      const cached = async (key: string, from: number) => {
+        let batch = batches.get(`${s.id}|${key}`);
+        if (!batch || t - batch.at > 3 * MIN) {
+          batch = { at: t, trips: await loadStation(s, direction, from, plan) };
+          batches.set(`${s.id}|${key}`, batch);
+        }
+        return batch.trips;
+      };
+      // Batch after batch from two hours ago, until they reach the first batch.
+      const earlier = async (until: number) => {
+        const found: Trip[] = [];
+        for (let i = 0, from = t - PAST; i < 4 && from < until; i++) {
+          const batch = await cached(`past${i}`, from);
+          found.push(...batch);
+          const last = lastDeparture(batch, from);
+          if (last === from) break;
+          from = last + MIN;
+        }
+        return found;
+      };
       try {
-        const found = await loadStation(s, direction, base, plan);
+        // A request holds only 10 trips, so the past gets its own and leaves the first batch for what's next.
+        const [found, past] = await Promise.all([
+          loadStation(s, direction, base, plan),
+          mode === 'now' ? earlier(base) : Promise.resolve([]),
+        ]);
         let end = lastDeparture(found, base);
         let more = paging;
         for (let i = 1; i < pages && more; i++) {
-          const key = `${s.id}|${i}`;
-          let batch = batches.get(key);
-          if (!batch || t - batch.at > 3 * MIN) {
-            batch = { at: t, trips: await loadStation(s, direction, end + MIN, plan) };
-            batches.set(key, batch);
-          }
-          found.push(...batch.trips);
-          const next = lastDeparture(batch.trips, end);
+          const batch = await cached(String(i), end + MIN);
+          found.push(...batch);
+          const next = lastDeparture(batch, end);
           more = next > end;
           end = next;
         }
+        found.push(...past.filter(p => p.depart < base && p.depart >= t - PAST));
         return { trips: found, end, more };
       } catch (e) {
         failures.push(String((e as Error).message ?? e));

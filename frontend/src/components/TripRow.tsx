@@ -1,4 +1,4 @@
-import { clock, relative } from '../time';
+import { clock, mins, relative } from '../time';
 import { changeWaits, TIGHT_MINS, type Trip } from '../transit';
 import { LineChain } from './LineBadge';
 
@@ -41,8 +41,8 @@ export function TripRow({ trip, now, best, selected = false }: { trip: Trip; now
         </div>
       </div>
       <div className="arr">
+        <span className="duration">{mins(trip.arrive - trip.depart)} min</span>
         <div className={`arr-time${trip.cancelled ? ' strike' : ''}`}>{clock(trip.arrive)}</div>
-        <div className="arr-label">arrive</div>
       </div>
     </a>
   );

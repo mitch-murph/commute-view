@@ -16,7 +16,7 @@ export default function App() {
     const i = c.trips.findIndex(t => t.id === trip.id);
     return (
       <TrainDetail
-        key={trip.id} trip={trip} now={now}
+        trip={trip} now={now}
         prev={i > 0 ? c.trips[i - 1] : undefined}
         next={i >= 0 ? c.trips[i + 1] : undefined}
       />

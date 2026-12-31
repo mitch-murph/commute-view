@@ -24,7 +24,7 @@ export function Departures({ c, now, selected }: Props) {
   // The lines worth warning about: your usual ones, plus any on the trips shown.
   const mine = useMemo(() => {
     const set = new Set(config.stations.map(s => s.mainLine));
-    for (const t of trips.filter(t => t.depart > now - 30 * MIN).slice(0, 8)) for (const l of t.legs) { const code = lineCode(l.name); if (code) set.add(code); }
+    for (const t of trips.filter(t => t.depart >= now - MIN).slice(0, 8)) for (const l of t.legs) { const code = lineCode(l.name); if (code) set.add(code); }
     return set;
   }, [trips, now]);
   const summary = summarise(c.alerts, mine);
