@@ -59,16 +59,17 @@ export function useRoute() {
 }
 
 /**
- * Opens a train list at the first one that hasn't left, with departed trains above it.
- * It keeps up as trains leave, until you scroll or tap the list yourself. Reopening the app
- * or loading a new list starts over. Spread the result onto the scrolling element.
+ * Opens a train list with the `target` train at the top, or `above` rows down from it.
+ * It keeps up as the target changes, until you scroll or tap the list yourself; after that,
+ * rows added above leave what you're looking at where it is. Reopening the app or loading a new
+ * list starts over. Spread the result onto the scrolling element, and give each row a `data-id`.
  */
-export function useStartAtNext(trips: { id: string; depart: number }[], now: number) {
+export function useListScroll(trips: { id: string }[], target: string | undefined, above: number) {
   const ref = useRef<HTMLDivElement>(null);
   const touched = useRef(false);
+  const tops = useRef(new Map<string, number>()); // where each row was at the last render
   const [wakes, setWakes] = useState(0);
   const first = trips[0]?.id;
-  const next = trips.find(t => t.depart >= now)?.id;
 
   useEffect(() => {
     const wake = () => {
@@ -81,29 +82,44 @@ export function useStartAtNext(trips: { id: string; depart: number }[], now: num
   }, []);
 
   useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const rows = [...el.querySelectorAll<HTMLElement>('[data-id]')];
+    if (touched.current) {
+      const seen = rows.find(r => {
+        const top = tops.current.get(r.dataset.id!);
+        return top !== undefined && top + r.offsetHeight > el.scrollTop;
+      });
+      const moved = seen ? seen.offsetTop - tops.current.get(seen.dataset.id!)! : 0;
+      if (moved) el.scrollTop += moved;
+    }
+    tops.current = new Map(rows.map(r => [r.dataset.id!, r.offsetTop]));
+  });
+
+  useLayoutEffect(() => {
     if (!first) touched.current = false;
     const el = ref.current;
     if (!el || touched.current) return;
-    const row = el.querySelector('.row:not(.departed)');
-    if (row) el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top;
-  }, [first, next, trips.length, wakes]);
+    const row = [...el.querySelectorAll<HTMLElement>('[data-id]')].find(r => r.dataset.id === target);
+    if (row) el.scrollTop = row.offsetTop - above * row.offsetHeight;
+  }, [first, target, above, trips.length, wakes]);
 
   const touch = () => { touched.current = true; };
   return { ref, onPointerDown: touch, onWheel: touch };
 }
 
 /** Calls `onNear` when the element given the returned ref is close to being scrolled into view. */
-export function useNearView(onNear: () => void, busy: boolean) {
+export function useNearView(onNear: () => void, busy: boolean, margin = 400) {
   const [el, ref] = useState<HTMLElement | null>(null);
   const latest = useRef(onNear);
   latest.current = onNear;
   // Watching afresh after each load reports again if the element is still in view.
   useEffect(() => {
     if (!el || busy) return;
-    const io = new IntersectionObserver(([e]) => e.isIntersecting && latest.current(), { root: el.parentElement, rootMargin: '400px' });
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && latest.current(), { root: el.parentElement, rootMargin: `${margin}px` });
     io.observe(el);
     return () => io.disconnect();
-  }, [el, busy]);
+  }, [el, busy, margin]);
   return ref;
 }
 

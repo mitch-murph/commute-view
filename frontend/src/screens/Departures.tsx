@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState } from 'react';
-import { useNearView, useStartAtNext } from '../hooks';
+import { useListScroll, useNearView } from '../hooks';
 import { period, summarise } from '../alerts';
 import { LineBadge } from '../components/LineBadge';
 import { PullToRefresh } from '../components/PullToRefresh';
@@ -16,12 +16,18 @@ export function Departures({ c, now, selected }: Props) {
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [busesOpen, setBusesOpen] = useState(false);
   const toWork = direction === 'work';
-  const list = useStartAtNext(trips, now);
-  const bottom = useNearView(c.loadMore, c.loadingMore);
+  const top = useNearView(c.loadEarlier, c.loadingEarlier, 100);
+  const bottom = useNearView(c.loadLater, c.loadingLater);
   const place = toWork ? ['Home', c.city.name] : [c.city.name, 'Home'];
   const [picking, setPicking] = useState(false);
 
   const best = useMemo(() => pickBest(trips, c.plan, now), [trips, c.plan.mode, c.plan.at, now]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Where the list opens: the next train, the first from the chosen time, or for a deadline the
+  // best one with a few earlier trains showing above it.
+  const start = (mode === 'leave' ? trips.find(t => t.leave >= c.plan.at - MIN) : mode === 'arrive' ? best : undefined)
+    ?? trips.find(t => t.depart >= now);
+  const list = useListScroll(trips, start?.id, mode === 'arrive' && best ? 3 : 0);
 
   // The lines worth warning about: your usual ones, plus any on the trips shown.
   const mine = useMemo(() => {
@@ -100,14 +106,15 @@ export function Departures({ c, now, selected }: Props) {
         </div>
       )}
 
-      <div className="scroll" {...list}>
+      <div className="scroll list" {...list}>
         <PullToRefresh onRefresh={c.refresh} />
         {c.error && <p className="error" role="alert">Couldn't update trains. {c.error}{trips.length ? ' Showing the last results.' : ''}</p>}
 
+        {c.hasEarlier && trips.length > 0 && <p ref={top} className="muted pad">Loading earlier trains…</p>}
         {trips.map(t => <TripRow key={t.id} trip={t} now={now} best={t.id === best?.id} selected={t.id === selected} />)}
         {!trips.length && !c.loading && !c.error && <p className="muted pad">No trains found for this time.</p>}
         {c.loading && !trips.length && <p className="muted pad">Loading trains…</p>}
-        {c.hasMore && trips.length > 0 && <p ref={bottom} className="muted pad">Loading more trains…</p>}
+        {c.hasLater && trips.length > 0 && <p ref={bottom} className="muted pad">Loading more trains…</p>}
       </div>
 
       <div className="controls">

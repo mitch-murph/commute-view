@@ -20,6 +20,7 @@ export function TripRow({ trip, now, best, selected = false }: { trip: Trip; now
     <a
       className={`row${best ? ' best' : ''}${departed ? ' departed' : ''}${trip.cancelled ? ' cancelled' : ''}${selected ? ' selected' : ''}`}
       aria-current={selected || undefined}
+      data-id={trip.id}
       href={`#/train/${encodeURIComponent(trip.id)}`}
     >
       <div>

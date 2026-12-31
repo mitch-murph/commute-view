@@ -30,6 +30,8 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
   padding-top: env(safe-area-inset-top);
 }
 .scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+/* Positioned so rows measure from it; the app keeps the scroll position itself (useListScroll). */
+.list { position: relative; overflow-anchor: none; }
 .muted { color: var(--sub); }
 .pad { padding: 16px 14px; }
 .ok { color: var(--ok); } .late { color: var(--late); } .bad { color: var(--bad); } .sub { color: var(--sub); }

@@ -13,7 +13,7 @@ const { clock, MIN } = await import('../src/time');
 const now = Date.now();
 const plan = { mode: 'now' as const, at: now };
 const from = now - 20 * MIN;
-const lists = await Promise.all(config.stations.map(s => loadStation(s, 'work', from, plan)));
+const lists = await Promise.all(config.stations.map(s => loadStation(s, 'work', { from })));
 const trips = mergeTrips(...lists);
 console.log(`${trips.length} trips, window starts ${clock(from)}, now ${clock(now)}`);
 const best = pickBest(trips, plan, now);

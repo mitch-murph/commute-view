@@ -142,23 +142,21 @@ export interface PlanQuery {
 /** The most trips the planner will take in one request: ask for more and it returns only 5. */
 export const MAX_TRIPS = 10;
 
-/**
- * Trips for one station and direction. `from` is the earliest train departure wanted.
- * In "arrive by" mode the planner works backwards from the deadline instead.
- */
-export async function loadStation(station: Station, direction: Direction, from: number, plan: PlanQuery, city: Destination = destinations[0], count = MAX_TRIPS): Promise<Trip[]> {
+/** Trains leaving from a time onwards, or the latest ones getting off by a time. */
+export type When = { from: number } | { arriveBy: number };
+
+/** Trips for one station and direction. */
+export async function loadStation(station: Station, direction: Direction, when: When, city: Destination = destinations[0], count = MAX_TRIPS): Promise<Trip[]> {
   const toWork = direction === 'work';
-  const byDeadline = plan.mode === 'arrive' && toWork;
-  const when = byDeadline ? plan.at - city.walkMins * MIN : from;
   const data = await api<{ journeys?: ApiJourney[] }>('trip', {
-    depArrMacro: byDeadline ? 'arr' : 'dep',
+    depArrMacro: 'arriveBy' in when ? 'arr' : 'dep',
     type_origin: 'any', name_origin: toWork ? station.id : city.id,
     type_destination: 'any', name_destination: toWork ? city.id : station.id,
-    calcNumberOfTrips: String(count), TfNSWTR: 'true', ...sydneyParams(when),
+    calcNumberOfTrips: String(count), TfNSWTR: 'true', ...sydneyParams('arriveBy' in when ? when.arriveBy : when.from),
   });
   return (data.journeys ?? [])
     .map(j => parseJourney(j, station, direction, city))
-    .filter((t): t is Trip => t !== null && (byDeadline || t.depart >= from - MIN));
+    .filter((t): t is Trip => t !== null && ('arriveBy' in when || t.depart >= when.from - MIN));
 }
 
 /** Soonest arrival first; fewer changes break ties. For "arrive by", the latest start wins. */
@@ -174,7 +172,9 @@ export function compareTrips(plan: PlanQuery, toWork: boolean) {
 export function pickBest(trips: Trip[], plan: PlanQuery, now: number): Trip | undefined {
   const toWork = trips[0]?.direction === 'work';
   return trips
-    .filter(t => !t.cancelled && t.leave >= now - MIN && !(plan.mode === 'arrive' && toWork && t.done > plan.at))
+    .filter(t => !t.cancelled && t.leave >= now - MIN
+      && !(plan.mode === 'leave' && t.leave < plan.at - MIN)
+      && !(plan.mode === 'arrive' && toWork && t.done > plan.at))
     .sort(compareTrips(plan, toWork))[0];
 }
 

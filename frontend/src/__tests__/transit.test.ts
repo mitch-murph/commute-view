@@ -60,4 +60,11 @@ describe('pickBest', () => {
     const good = trip({ leave: now + 8 * 60_000, done: now + 60 * 60_000 });
     expect(pickBest([cancelled, missed, slow, good], plan, now)).toBe(good);
   });
+
+  it('never picks a train from before the chosen "leave at" time', () => {
+    const at = now + 60 * 60_000;
+    const before = trip({ leave: at - 20 * 60_000, done: at + 30 * 60_000 });
+    const after = trip({ leave: at + 5 * 60_000, done: at + 60 * 60_000 });
+    expect(pickBest([before, after], { mode: 'leave', at }, now)).toBe(after);
+  });
 });
