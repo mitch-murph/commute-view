@@ -1,0 +1,36 @@
+name: Deploy backend
+
+on:
+  push:
+    branches: [main]
+    paths: ['backend/**', 'template.yaml', '.github/workflows/deploy-backend.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-southeast-2
+      - name: Deploy stack
+        env:
+          TFNSW_API_KEY: ${{ secrets.TFNSW_API_KEY }}
+        run: |
+          aws cloudformation deploy --stack-name commute-view --template-file template.yaml \
+            --no-fail-on-empty-changeset --parameter-overrides "TfnswApiKey=$TFNSW_API_KEY"
+      - name: Upload code
+        run: |
+          zip -j proxy.zip backend/index.mjs
+          aws lambda wait function-updated --function-name commute-view-proxy
+          aws lambda update-function-code --function-name commute-view-proxy --zip-file fileb://proxy.zip > /dev/null
+      - name: Show proxy URL
+        run: |
+          aws cloudformation describe-stacks --stack-name commute-view \
+            --query "Stacks[0].Outputs[?OutputKey=='ProxyUrl'].OutputValue" --output text

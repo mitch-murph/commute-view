@@ -12,6 +12,19 @@ export function useNow(ms = 15_000) {
   return now;
 }
 
+/** Whether a CSS media query currently matches. */
+export function useMediaQuery(query: string) {
+  const [matches, setMatches] = useState(() => matchMedia(query).matches);
+  useEffect(() => {
+    const mq = matchMedia(query);
+    const on = () => setMatches(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, [query]);
+  return matches;
+}
+
 /** useState that survives reloads. Storage failures (private mode, quota) are ignored. */
 export function useStored<T>(key: string, initial: T) {
   const [value, setValue] = useState<T>(() => {

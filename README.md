@@ -2,11 +2,11 @@
 
 A Sydney train departure board for a daily commute, built as an installable PWA.
 It follows design **A** (list-first, closest to TripView): the trains fill the screen, the best
-one is marked, and tapping a train shows every stop, the changes, and where the train is now.
+one is marked, and tapping a train shows every stop, the changes, with passed stops faded.
 
 - **Departures**: trains from your stations to the office (and back), one row per train, with
   live delays, cancellations, change warnings and a "leave by" countdown.
-- **Train detail**: all stops, change times, GET ON / CHANGE / GET OFF markers, a NOW marker.
+- **Train detail**: all stops, change times, GET ON / CHANGE / GET OFF markers.
 - **On board**: tap "I'm on this train" to pin it, with next stops and the upcoming change.
 - **Homeward**: swap direction; pick which station the car is at.
 - **Leave now / Leave at / Arrive by**, service alerts, and upcoming bus replacements.
@@ -18,6 +18,7 @@ Data: Transport for NSW Open Data trip planner and alerts.
 ## Run it
 
 ```
+cd frontend
 npm install
 cp .env.example .env.local    # add your Transport for NSW API key
 npm run dev                   # http://localhost:5173, also on your Wi-Fi for the phone
@@ -25,7 +26,9 @@ npm run dev                   # http://localhost:5173, also on your Wi-Fi for th
 
 Open the "Network" URL on your phone, then Share > Add to Home Screen.
 
-Your stations, drive times and office are in `src/config.ts`.
+Your stations, drive times and office are in `frontend/src/config.ts`.
+
+Run these from `frontend/`:
 
 | Script | What it does |
 | --- | --- |
@@ -37,16 +40,23 @@ Your stations, drive times and office are in `src/config.ts`.
 
 ## Deploying
 
-`dist/` is a static site. `public/_redirects` forwards `/api/*` to Transport for NSW
-(Cloudflare Pages and Netlify both understand it).
+The site goes to GitHub Pages and the proxy to AWS Lambda (`template.yaml`, `backend/`). Both deploy
+from GitHub Actions on push to `main`. The proxy holds the API key, so the public site doesn't.
 
-**The API key is bundled into the client**, so anyone who opens the deployed site can read it.
-Use a key you are happy to rotate, or put the proxy in front with the key added server-side.
+One-time setup, in this order:
+
+1. Deploy [aws-bootstrap](https://github.com/mitch-murph/aws-bootstrap), then add the role ARN it outputs
+   as a repository variable `AWS_DEPLOY_ROLE_ARN`, and add a secret `TFNSW_API_KEY`.
+2. Run the **Deploy backend** workflow. It prints the proxy URL.
+3. Add a repository variable `VITE_API_BASE` with that URL.
+4. Under Settings > Pages, set the source to **GitHub Actions**.
+5. Run the **Deploy frontend** workflow.
+
+The proxy URL is public. CORS stops other websites using it from a browser, but not scripts.
 
 ## Layout
 
-- `src/` is the app. `transit.ts` and `alerts.ts` are the data layer (no React), `stops.ts` builds
-  the stop list, `screens/` and `components/` are the UI.
-- `poc/` is the first plain-JS prototype, kept for reference. It has things the app doesn't yet:
-  hand-built multi-train routes through interchanges, "find faster ways home", and backup trains
-  if you miss a change.
+- `frontend/` is the app. In `src/`, `transit.ts` and `alerts.ts` are the data layer (no React),
+  `stops.ts` builds the stop list, `screens/` and `components/` are the UI.
+- `backend/` is the Lambda that forwards calls to Transport for NSW.
+- `template.yaml` is the CloudFormation stack for the Lambda.

@@ -10,7 +10,7 @@ function status(t: Trip, now: number, onboard: boolean): { text: string; cls: st
   return t.live ? { text: 'On time', cls: 'ok' } : { text: 'Scheduled', cls: 'sub' };
 }
 
-export function TripRow({ trip, now, best, onboard = false }: { trip: Trip; now: number; best: boolean; onboard?: boolean }) {
+export function TripRow({ trip, now, best, onboard = false, selected = false }: { trip: Trip; now: number; best: boolean; onboard?: boolean; selected?: boolean }) {
   const departed = trip.depart < now && !onboard;
   const st = status(trip, now, onboard);
   const tight = Math.min(...changeWaits(trip), Infinity);
@@ -19,7 +19,8 @@ export function TripRow({ trip, now, best, onboard = false }: { trip: Trip; now:
 
   return (
     <a
-      className={`row${best ? ' best' : ''}${departed ? ' departed' : ''}${trip.cancelled ? ' cancelled' : ''}`}
+      className={`row${best ? ' best' : ''}${departed ? ' departed' : ''}${trip.cancelled ? ' cancelled' : ''}${selected ? ' selected' : ''}`}
+      aria-current={selected || undefined}
       href={`#/train/${encodeURIComponent(trip.id)}`}
     >
       <div>

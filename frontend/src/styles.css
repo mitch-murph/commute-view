@@ -149,13 +149,6 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
 .stop.passed .rail::before { opacity: .35; }
 .dot { position: absolute; left: 7px; top: 50%; width: 6px; height: 6px; margin-top: -5px; border-radius: 50%; border: 2px solid var(--c); background: var(--bg); box-sizing: content-box; }
 .stop.major .dot { left: 5px; width: 8px; height: 8px; margin-top: -7px; border-width: 3px; }
-.stop.now { height: 32px; background: var(--sel); }
-.stop.now .st-time { font-size: 11px; font-weight: 700; }
-.stop.now .st-name { font-weight: 700; }
-.now-mark {
-  position: absolute; left: 1px; top: 50%; margin-top: -11px; width: 22px; height: 22px; border-radius: 6px;
-  background: var(--btn); color: var(--btnink); font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center;
-}
 .tag { margin-left: 6px; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 700; background: var(--btn); color: var(--btnink); }
 .change {
   display: flex; justify-content: space-between; align-items: center; gap: 8px;
@@ -169,3 +162,21 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
 .pager { display: flex; gap: 8px; }
 .btn { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 48px; border: 1px solid var(--line); border-radius: 10px; background: var(--alt); font-weight: 600; font-size: 15px; }
 .btn.off { opacity: .45; }
+
+/* Desktop: list and train detail side by side (same breakpoint as App.tsx) */
+@media (min-width: 900px) {
+  .desktop {
+    display: grid; grid-template-columns: 440px minmax(0, 1fr);
+    height: 100dvh; max-width: 1100px; margin: 0 auto; border-inline: 1px solid var(--line);
+  }
+  .desktop .screen { max-width: none; width: 100%; margin: 0; }
+  .desktop .screen + .screen { border-left: 1px solid var(--line); }
+  .desktop .back { display: none; }
+  .desktop .detail-head { padding: 12px 16px; }
+  .desktop .detail-foot { flex-direction: row-reverse; justify-content: space-between; padding: 10px 16px; }
+  .desktop .detail-foot .primary { flex: 1; }
+  .desktop .pager { flex: 1; }
+  .row.selected { box-shadow: inset 4px 0 0 var(--ink); }
+  .row:hover, .more:hover, .btn:not(.off):hover { background: var(--alt); }
+  .row.best:hover { background: var(--sel); }
+}

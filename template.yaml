@@ -1,0 +1,62 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Commute View - Transport for NSW proxy
+
+Parameters:
+  TfnswApiKey:
+    Type: String
+    NoEcho: true
+    Description: Transport for NSW Open Data API key
+  AllowedOrigin:
+    Type: String
+    Default: https://mitch-murph.github.io
+    Description: Site allowed to call the proxy from a browser (scheme and host, no path)
+
+Resources:
+  ProxyFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: commute-view-proxy
+      # Created by the aws-bootstrap repo.
+      Role: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/commute-view-execution-role'
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      Handler: index.handler
+      MemorySize: 256
+      Timeout: 15
+      Environment:
+        Variables:
+          TFNSW_API_KEY: !Ref TfnswApiKey
+      # Placeholder for the first create; the workflow then uploads backend/index.mjs.
+      Code:
+        ZipFile: |
+          exports.handler = async () => ({ statusCode: 503 });
+
+  ProxyUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt ProxyFunction.Arn
+      AuthType: NONE
+      Cors:
+        AllowOrigins: [!Ref AllowedOrigin]
+        AllowMethods: [GET]
+
+  # A public Function URL needs both of these.
+  PublicUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ProxyFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: '*'
+      FunctionUrlAuthType: NONE
+  PublicInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ProxyFunction
+      Action: lambda:InvokeFunction
+      Principal: '*'
+      InvokedViaFunctionUrl: true
+
+Outputs:
+  ProxyUrl:
+    Description: Set this as the VITE_API_BASE repository variable
+    Value: !GetAtt ProxyUrl.FunctionUrl

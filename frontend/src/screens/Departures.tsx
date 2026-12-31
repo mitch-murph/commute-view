@@ -9,9 +9,9 @@ import { buildItems, nextTightChange } from '../stops';
 import { clock, DAY, mins, MIN, relative, shortDate } from '../time';
 import { pickBest, lineCode, type Trip } from '../transit';
 
-interface Props { c: Commute; now: number; boarded: Trip | null }
+interface Props { c: Commute; now: number; boarded: Trip | null; selected?: string }
 
-export function Departures({ c, now, boarded }: Props) {
+export function Departures({ c, now, boarded, selected }: Props) {
   const { trips, direction, mode } = c;
   const [alertsOpen, setAlertsOpen] = useState(false);
   const toWork = direction === 'work';
@@ -88,7 +88,7 @@ export function Departures({ c, now, boarded }: Props) {
         {boarded && (
           <>
             <h2 className="section">YOUR TRAIN · ON BOARD</h2>
-            <TripRow trip={boarded} now={now} best={false} onboard />
+            <TripRow trip={boarded} now={now} best={false} onboard selected={boarded.id === selected} />
             {tight && (
               <details className="tight-card" open>
                 <summary>
@@ -104,7 +104,7 @@ export function Departures({ c, now, boarded }: Props) {
         )}
 
         <button className="more" onClick={c.earlier}>↑ Earlier{boarded ? ' and missed' : ''} trains</button>
-        {others.map(t => <TripRow key={t.id} trip={t} now={now} best={t.id === best?.id && !boarded} />)}
+        {others.map(t => <TripRow key={t.id} trip={t} now={now} best={t.id === best?.id && !boarded} selected={t.id === selected} />)}
         {!trips.length && !c.loading && !c.error && <p className="muted pad">No trains found for this time.</p>}
         {c.loading && !trips.length && <p className="muted pad">Loading trains…</p>}
         <button className="more" onClick={c.later}>↓ Later trains</button>
@@ -158,7 +158,7 @@ export function Departures({ c, now, boarded }: Props) {
 /** From the last stop passed onward, so the list starts at where you are. */
 function nextStops(trip: Trip, now: number) {
   const items = buildItems(trip, now);
-  const firstUpcoming = items.findIndex(i => i.kind === 'now' || (i.kind === 'stop' && !i.passed));
+  const firstUpcoming = items.findIndex(i => i.kind === 'stop' && !i.passed);
   return items.slice(Math.max(0, firstUpcoming - 1));
 }
 
