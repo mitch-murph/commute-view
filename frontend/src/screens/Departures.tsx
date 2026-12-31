@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { useNearView, useStartAtNext } from '../hooks';
 import { period, summarise } from '../alerts';
 import { LineBadge } from '../components/LineBadge';
+import { PullToRefresh } from '../components/PullToRefresh';
 import { TripRow } from '../components/TripRow';
 import { config, destinations } from '../config';
 import type { Commute } from '../data';
@@ -100,6 +101,7 @@ export function Departures({ c, now, selected }: Props) {
       )}
 
       <div className="scroll" {...list}>
+        <PullToRefresh onRefresh={c.refresh} />
         {c.error && <p className="error" role="alert">Couldn't update trains. {c.error}{trips.length ? ' Showing the last results.' : ''}</p>}
 
         {trips.map(t => <TripRow key={t.id} trip={t} now={now} best={t.id === best?.id} selected={t.id === selected} />)}
