@@ -7,6 +7,13 @@ import { access, loadStation, mergeTrips, type Direction, type PlanQuery, type T
 
 export type Mode = 'now' | 'leave' | 'arrive';
 
+/** How far infinite scroll goes: a batch is 10 trips per station, so this is several hours. */
+const MAX_PAGES = 5;
+
+interface Batch { at: number; trips: Trip[] }
+
+const lastDeparture = (trips: Trip[], otherwise: number) => Math.max(otherwise, ...trips.map(t => t.depart));
+
 const defaultDirection = (): Direction => (Number(sydneyParams(Date.now()).itdTime.slice(0, 2)) < 12 ? 'work' : 'home');
 
 export function useCommute() {
@@ -14,8 +21,8 @@ export function useCommute() {
   const [mode, setModeState] = useState<Mode>('now');
   const [clockTime, setClockTime] = useStored('clockTime', config.arriveBy);
   const [car, setCar] = useStored<string>('car', config.stations[0].id);
-  const [lookback, setLookback] = useState(0);   // extra minutes of earlier trains
-  const [count, setCount] = useState(8);          // trips asked of the planner, per station
+  const [pages, setPages] = useState(1);         // batches of trains wanted, per station
+  const [shown, setShown] = useState({ pages: 0, more: false });
   const [trips, setTrips] = useState<Trip[]>([]);
   const [alerts, setAlerts] = useState<Alerts | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -23,6 +30,7 @@ export function useCommute() {
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const run = useRef(0);
   const alertsAt = useRef(0);
+  const cache = useRef(new Map<string, Batch>()); // batches after the first, by station and number
 
   const load = useCallback(async () => {
     const mine = ++run.current;
@@ -31,18 +39,45 @@ export function useCommute() {
     const stations = direction === 'home' ? config.stations.filter(s => s.id === car) : config.stations;
     const failures: string[] = [];
 
-    const lists = await Promise.all(stations.map(s => {
+    const batches = cache.current;
+    const paging = !(mode === 'arrive' && direction === 'work'); // nothing to add after a deadline
+
+    // The first batch is fetched every time, for live times. Later ones are only refreshed now and then.
+    const lists = await Promise.all(stations.map(async s => {
       const offset = direction === 'work' ? access(s) : config.walkMins;
       const base = mode === 'now' ? t - 20 * MIN : plan.at + offset * MIN;
-      return loadStation(s, direction, base - lookback * MIN, plan, count).catch(e => { failures.push(String(e.message ?? e)); return []; });
+      try {
+        const found = await loadStation(s, direction, base, plan);
+        let end = lastDeparture(found, base);
+        let more = paging;
+        for (let i = 1; i < pages && more; i++) {
+          const key = `${s.id}|${i}`;
+          let batch = batches.get(key);
+          if (!batch || t - batch.at > 3 * MIN) {
+            batch = { at: t, trips: await loadStation(s, direction, end + MIN, plan) };
+            batches.set(key, batch);
+          }
+          found.push(...batch.trips);
+          const next = lastDeparture(batch.trips, end);
+          more = next > end;
+          end = next;
+        }
+        return { trips: found, end, more };
+      } catch (e) {
+        failures.push(String((e as Error).message ?? e));
+        return null;
+      }
     }));
     if (mine !== run.current) return; // a newer load has started
 
-    if (failures.length === stations.length) {
-      setError(failures[0]);
-    } else {
-      setError(null);
-      setTrips(mergeTrips(...lists));
+    const ok = lists.filter(l => l !== null);
+    if (failures.length) setError(failures[0]);
+    else setError(null);
+    if (ok.length) {
+      // Stop where the first station runs out, so later batches never slot trains in above.
+      const horizon = Math.min(...ok.map(l => (l.more ? l.end : Infinity)));
+      setTrips(mergeTrips(...ok.map(l => l.trips)).filter(t => t.depart <= horizon));
+      setShown({ pages: failures.length ? 0 : pages, more: ok.some(l => l.more) });
       setUpdatedAt(Date.now());
     }
     setLoading(false);
@@ -51,7 +86,7 @@ export function useCommute() {
       alertsAt.current = Date.now();
       loadAlerts().then(setAlerts).catch(() => { alertsAt.current = 0; });
     }
-  }, [direction, mode, clockTime, car, lookback, count]);
+  }, [direction, mode, clockTime, car, pages]);
 
   // Reload whenever the question changes, then keep it fresh while the page is open.
   useEffect(() => {
@@ -63,7 +98,7 @@ export function useCommute() {
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', wake); };
   }, [load]);
 
-  const reset = () => { setLookback(0); setCount(8); setTrips([]); };
+  const reset = () => { cache.current = new Map(); setPages(1); setShown({ pages: 0, more: false }); setTrips([]); };
   return {
     direction, mode, clockTime, car, trips, alerts, error, loading, updatedAt,
     plan: { mode, at: mode === 'now' ? Date.now() : timeToday(clockTime) } satisfies PlanQuery,
@@ -71,8 +106,9 @@ export function useCommute() {
     setMode: (m: Mode) => { reset(); setModeState(m); },
     setClockTime: (v: string) => { reset(); setClockTime(v); },
     setCar: (id: string) => { reset(); setCar(id); },
-    earlier: () => setLookback(l => l + 30),
-    later: () => setCount(c => c + 6),
+    hasMore: shown.more && pages < MAX_PAGES,
+    loadingMore: pages > 1 && shown.pages < pages,
+    loadMore: () => { if (shown.pages === pages && pages < MAX_PAGES) setPages(pages + 1); },
     refresh: load,
   };
 }

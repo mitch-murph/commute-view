@@ -1,5 +1,6 @@
 import { LineChain } from '../components/LineBadge';
 import { StopList } from '../components/StopList';
+import { useSwipe } from '../hooks';
 import { buildItems } from '../stops';
 import { clock } from '../time';
 import type { Trip } from '../transit';
@@ -9,15 +10,15 @@ interface Props {
   prev?: Trip;
   next?: Trip;
   now: number;
-  boarded: boolean;
-  onBoard: () => void;
 }
 
-export function TrainDetail({ trip, prev, next, now, boarded, onBoard }: Props) {
+export function TrainDetail({ trip, prev, next, now }: Props) {
   const toWork = trip.direction === 'work';
-  const go = (t?: Trip) => t && `#/train/${encodeURIComponent(t.id)}`;
+  // Replaces the history entry, so Back still goes to the list after swiping through trains.
+  const go = (t?: Trip) => t && location.replace(`#/train/${encodeURIComponent(t.id)}`);
+  const swipe = useSwipe(() => go(next), () => go(prev));
   return (
-    <div className="screen">
+    <div className="screen detail" {...swipe}>
       <header className="detail-head">
         <a className="back" href="#/" aria-label="Back to trains">‹</a>
         <div className="head-text">
@@ -34,13 +35,6 @@ export function TrainDetail({ trip, prev, next, now, boarded, onBoard }: Props) 
         <StopList items={buildItems(trip, now)} />
       </div>
 
-      <div className="detail-foot">
-        <button className="primary" onClick={onBoard} aria-pressed={boarded}>{boarded ? 'Leave this train' : "I'm on this train"}</button>
-        <div className="pager">
-          {prev ? <a className="btn" href={go(prev)}>‹ Earlier train</a> : <span className="btn off">‹ Earlier train</span>}
-          {next ? <a className="btn" href={go(next)}>Later train ›</a> : <span className="btn off">Later train ›</span>}
-        </div>
-      </div>
     </div>
   );
 }

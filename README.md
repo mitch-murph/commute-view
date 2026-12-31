@@ -2,12 +2,11 @@
 
 A Sydney train departure board for a daily commute, built as an installable PWA.
 It follows design **A** (list-first, closest to TripView): the trains fill the screen, the best
-one is marked, and tapping a train shows every stop, the changes, with passed stops faded.
+one is marked, and tapping a train shows every stop, the changes, with passed stops faded. Swipe left or right there for the later or earlier train.
 
 - **Departures**: trains from your stations to the office (and back), one row per train, with
   live delays, cancellations, change warnings and a "leave by" countdown.
 - **Train detail**: all stops, change times, GET ON / CHANGE / GET OFF markers.
-- **On board**: tap "I'm on this train" to pin it, with next stops and the upcoming change.
 - **Homeward**: swap direction; pick which station the car is at.
 - **Leave now / Leave at / Arrive by**, service alerts, and upcoming bus replacements.
 - Light and dark follow the phone. Installs to the home screen and the app shell works offline

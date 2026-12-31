@@ -139,11 +139,14 @@ export interface PlanQuery {
   at: number;
 }
 
+/** The most trips the planner will take in one request: ask for more and it returns only 5. */
+export const MAX_TRIPS = 10;
+
 /**
  * Trips for one station and direction. `from` is the earliest train departure wanted.
  * In "arrive by" mode the planner works backwards from the deadline instead.
  */
-export async function loadStation(station: Station, direction: Direction, from: number, plan: PlanQuery, count = 8): Promise<Trip[]> {
+export async function loadStation(station: Station, direction: Direction, from: number, plan: PlanQuery, count = MAX_TRIPS): Promise<Trip[]> {
   const toWork = direction === 'work';
   const byDeadline = plan.mode === 'arrive' && toWork;
   const when = byDeadline ? plan.at - config.walkMins * MIN : from;

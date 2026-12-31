@@ -1,24 +1,25 @@
 import { useMemo, useState } from 'react';
+import { useNearView, useStartAtNext } from '../hooks';
 import { period, summarise } from '../alerts';
-import { LineBadge, LineChain } from '../components/LineBadge';
-import { StopList } from '../components/StopList';
+import { LineBadge } from '../components/LineBadge';
 import { TripRow } from '../components/TripRow';
 import { config } from '../config';
 import type { Commute } from '../data';
-import { buildItems, nextTightChange } from '../stops';
-import { clock, DAY, mins, MIN, relative, shortDate } from '../time';
-import { pickBest, lineCode, type Trip } from '../transit';
+import { clock, DAY, MIN, relative, shortDate } from '../time';
+import { pickBest, lineCode } from '../transit';
 
-interface Props { c: Commute; now: number; boarded: Trip | null; selected?: string }
+interface Props { c: Commute; now: number; selected?: string }
 
-export function Departures({ c, now, boarded, selected }: Props) {
+export function Departures({ c, now, selected }: Props) {
   const { trips, direction, mode } = c;
   const [alertsOpen, setAlertsOpen] = useState(false);
+  const [busesOpen, setBusesOpen] = useState(false);
   const toWork = direction === 'work';
+  const list = useStartAtNext(trips, now);
+  const bottom = useNearView(c.loadMore, c.loadingMore);
   const place = toWork ? ['Home', config.office.name] : [config.office.name, 'Home'];
 
   const best = useMemo(() => pickBest(trips, c.plan, now), [trips, c.plan.mode, c.plan.at, now]); // eslint-disable-line react-hooks/exhaustive-deps
-  const others = boarded ? trips.filter(t => t.id !== boarded.id) : trips;
 
   // The lines worth warning about: your usual ones, plus any on the trips shown.
   const mine = useMemo(() => {
@@ -36,8 +37,6 @@ export function Departures({ c, now, boarded, selected }: Props) {
 
   const carStation = config.stations.find(s => s.id === c.car) ?? config.stations[0];
   const otherStation = config.stations.find(s => s.id !== carStation.id) ?? carStation;
-
-  const tight = boarded ? nextTightChange(boarded, now) : null;
 
   return (
     <div className="screen">
@@ -57,14 +56,31 @@ export function Departures({ c, now, boarded, selected }: Props) {
         </div>
       )}
 
-      {bannerWork && (
-        <a className="works-bar" href="#buses" onClick={e => { e.preventDefault(); document.getElementById('buses')?.scrollIntoView({ behavior: 'smooth' }); }}>
-          <span>{/bus/i.test(bannerWork.text) ? 'Buses replace' : 'No'} {bannerWork.lines.filter(l => home.has(l)).join(', ')} trains {period(bannerWork)}</span>
-          <span>Details ↓</span>
-        </a>
+      {upcoming.length > 0 && (
+        <>
+          <button className={bannerWork ? 'works-bar' : 'alert-bar'} onClick={() => setBusesOpen(o => !o)} aria-expanded={busesOpen}>
+            <span>{bannerWork
+              ? `${/bus/i.test(bannerWork.text) ? 'Buses replace' : 'No'} ${bannerWork.lines.filter(l => home.has(l)).join(', ')} trains ${period(bannerWork)}`
+              : 'Upcoming bus replacements'}</span>
+            <span>{busesOpen ? '⌃' : '›'}</span>
+          </button>
+          {busesOpen && (
+            <div className="panel" role="region" aria-label="Upcoming bus replacements">
+              {upcoming.map((w, i) => (
+                <div key={i} className="bus-row">
+                  <span>{w.lines.filter(l => mine.has(l)).map(l => <LineBadge key={l} name={l} />)}</span>
+                  <div>
+                    <b>{period(w)}</b>
+                    <div className="muted">{w.url?.startsWith('https://') ? <a href={w.url} target="_blank" rel="noopener">{w.text}</a> : w.text}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
       )}
 
-      {best && !boarded && (
+      {best && (
         <div className="best-bar">
           <span className="best-title">
             {toWork
@@ -82,58 +98,14 @@ export function Departures({ c, now, boarded, selected }: Props) {
         </div>
       )}
 
-      <div className="scroll">
+      <div className="scroll" {...list}>
         {c.error && <p className="error" role="alert">Couldn't update trains. {c.error}{trips.length ? ' Showing the last results.' : ''}</p>}
 
-        {boarded && (
-          <>
-            <h2 className="section">YOUR TRAIN · ON BOARD</h2>
-            <TripRow trip={boarded} now={now} best={false} onboard selected={boarded.id === selected} />
-            {tight && (
-              <details className="tight-card" open>
-                <summary>
-                  <b>⚠ {tight.mins} min to change at {tight.station}</b>
-                  <span>{tight.arriving.delay >= 1 ? `Your ${tight.arriving.name} is running ${tight.arriving.delay} min late` : `Then ${tight.next.name} at ${clock(tight.next.depart)}, ${tight.wait} min to change`}</span>
-                </summary>
-              </details>
-            )}
-            <h2 className="section">NEXT STOPS</h2>
-            <StopList items={nextStops(boarded, now)} />
-            <h2 className="section">OTHER TRAINS FROM {toWork ? 'HOME' : config.office.name.toUpperCase()}</h2>
-          </>
-        )}
-
-        <button className="more" onClick={c.earlier}>↑ Earlier{boarded ? ' and missed' : ''} trains</button>
-        {others.map(t => <TripRow key={t.id} trip={t} now={now} best={t.id === best?.id && !boarded} selected={t.id === selected} />)}
+        {trips.map(t => <TripRow key={t.id} trip={t} now={now} best={t.id === best?.id} selected={t.id === selected} />)}
         {!trips.length && !c.loading && !c.error && <p className="muted pad">No trains found for this time.</p>}
         {c.loading && !trips.length && <p className="muted pad">Loading trains…</p>}
-        <button className="more" onClick={c.later}>↓ Later trains</button>
-
-        {upcoming.length > 0 && (
-          <section id="buses" className="buses">
-            <h2>Upcoming bus replacements</h2>
-            {upcoming.map((w, i) => (
-              <div key={i} className="bus-row">
-                <span>{w.lines.filter(l => mine.has(l)).map(l => <LineBadge key={l} name={l} />)}</span>
-                <div>
-                  <b>{period(w)}</b>
-                  <div className="muted">{w.url?.startsWith('https://') ? <a href={w.url} target="_blank" rel="noopener">{w.text}</a> : w.text}</div>
-                </div>
-              </div>
-            ))}
-          </section>
-        )}
+        {c.hasMore && trips.length > 0 && <p ref={bottom} className="muted pad">Loading more trains…</p>}
       </div>
-
-      {boarded && (
-        <a className="onboard-bar" href={`#/train/${encodeURIComponent(boarded.id)}`}>
-          <span>
-            <b>On the {clock(boarded.depart)}{boarded.legs.length > 1 ? ` · ${boarded.legs.find(l => l.arrive > now)?.to ?? boarded.endName} in ${mins((boarded.legs.find(l => l.arrive > now)?.arrive ?? boarded.arrive) - now)} min` : ` · ${boarded.endName} in ${Math.max(0, mins(boarded.arrive - now))} min`}</b>
-            <br /><span className="small">{boarded.legs.length > 1 ? `Then ${boarded.legs[1].name} ${clock(boarded.legs[1].depart)} · ${boarded.endName} ${clock(boarded.arrive)}` : `${boarded.endName} ${clock(boarded.arrive)}`}</span>
-          </span>
-          <b>All stops ›</b>
-        </a>
-      )}
 
       <div className="controls">
         <div className="seg" role="group" aria-label="When">
@@ -154,12 +126,3 @@ export function Departures({ c, now, boarded, selected }: Props) {
     </div>
   );
 }
-
-/** From the last stop passed onward, so the list starts at where you are. */
-function nextStops(trip: Trip, now: number) {
-  const items = buildItems(trip, now);
-  const firstUpcoming = items.findIndex(i => i.kind === 'stop' && !i.passed);
-  return items.slice(Math.max(0, firstUpcoming - 1));
-}
-
-export { LineChain };

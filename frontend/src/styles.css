@@ -47,7 +47,7 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
 .notice a { text-decoration: underline; }
 .works-bar {
   display: flex; justify-content: space-between; align-items: center; gap: 8px;
-  min-height: 44px; padding: 4px 14px; background: var(--warn); color: var(--warnink); font-weight: 600; font-size: 13px;
+  width: 100%; min-height: 44px; padding: 4px 14px; border: 0; text-align: left; background: var(--warn); color: var(--warnink); font-weight: 600; font-size: 13px;
 }
 .best-bar {
   display: flex; justify-content: space-between; align-items: center; gap: 8px;
@@ -62,10 +62,6 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
 .car-bar button { min-height: 44px; border: 0; background: transparent; font-weight: 600; font-size: 13px; text-decoration: underline; }
 
 .section { margin: 0; padding: 8px 12px 4px; background: var(--alt); font-size: 12px; font-weight: 700; letter-spacing: .06em; }
-.more {
-  display: block; width: 100%; min-height: 44px; border: 0; border-bottom: 1px solid var(--line);
-  background: var(--bg); font-weight: 600; font-size: 14px;
-}
 
 /* Trip rows */
 .row {
@@ -94,20 +90,8 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
 .arr-time { font: 600 19px var(--cond); }
 .arr-label { font-size: 12px; color: var(--sub); }
 
-.buses { padding: 12px 14px 16px; border-top: 6px solid var(--alt); }
-.buses h2 { margin: 0 0 6px; font-size: 16px; }
 .bus-row { display: flex; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
 .bus-row a { text-decoration: underline; }
-
-/* On board */
-.tight-card { background: var(--warn); color: var(--warnink); }
-.tight-card summary { display: flex; flex-direction: column; gap: 2px; list-style: none; padding: 10px 12px; font-size: 13px; }
-.tight-card b { font-size: 17px; }
-.onboard-bar {
-  display: flex; justify-content: space-between; align-items: center; gap: 8px;
-  min-height: 56px; padding: 4px 12px; background: var(--btn); color: var(--btnink);
-}
-.onboard-bar b:first-child { font: 700 19px var(--cond); }
 
 /* Bottom controls */
 .controls {
@@ -130,6 +114,7 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
 .swap { font-size: 14px; }
 
 /* Train detail */
+.detail .scroll { touch-action: pan-y; padding-bottom: env(safe-area-inset-bottom); }
 .detail-head { flex: none; display: flex; gap: 8px; align-items: center; padding: 8px 12px 8px 4px; border-bottom: 1px solid var(--line); }
 .back { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; font-size: 30px; }
 .head-text { flex: 1; min-width: 0; }
@@ -156,12 +141,6 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
 }
 .change.tight { background: var(--warn); color: var(--warnink); }
 .change-sub { font-size: 12px; font-weight: 600; }
-.detail-foot { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 8px 10px 14px; padding-bottom: max(14px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
-.primary { min-height: 48px; border: 0; border-radius: 10px; background: var(--btn); color: var(--btnink); font-weight: 700; font-size: 16px; }
-.primary[aria-pressed='true'] { background: var(--alt); color: var(--ink); border: 1px solid var(--line); }
-.pager { display: flex; gap: 8px; }
-.btn { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 48px; border: 1px solid var(--line); border-radius: 10px; background: var(--alt); font-weight: 600; font-size: 15px; }
-.btn.off { opacity: .45; }
 
 /* Desktop: list and train detail side by side (same breakpoint as App.tsx) */
 @media (min-width: 900px) {
@@ -173,10 +152,7 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
   .desktop .screen + .screen { border-left: 1px solid var(--line); }
   .desktop .back { display: none; }
   .desktop .detail-head { padding: 12px 16px; }
-  .desktop .detail-foot { flex-direction: row-reverse; justify-content: space-between; padding: 10px 16px; }
-  .desktop .detail-foot .primary { flex: 1; }
-  .desktop .pager { flex: 1; }
   .row.selected { box-shadow: inset 4px 0 0 var(--ink); }
-  .row:hover, .more:hover, .btn:not(.off):hover { background: var(--alt); }
+  .row:hover { background: var(--alt); }
   .row.best:hover { background: var(--sel); }
 }

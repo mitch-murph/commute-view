@@ -39,13 +39,3 @@ export function buildItems(trip: Trip, now: number): Item[] {
 
   return items;
 }
-
-/** The change coming up that is worth a warning, if any. */
-export function nextTightChange(trip: Trip, now: number) {
-  for (let i = 1; i < trip.legs.length; i++) {
-    const prev = trip.legs[i - 1];
-    const wait = mins(trip.legs[i].depart - prev.arrive);
-    if (prev.arrive > now && wait <= TIGHT_MINS) return { station: prev.to, wait, mins: mins(prev.arrive - now), arriving: prev, next: trip.legs[i] };
-  }
-  return null;
-}
