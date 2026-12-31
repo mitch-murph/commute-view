@@ -1,5 +1,5 @@
 import { api } from './api';
-import { config, type Station } from './config';
+import { config, type Station, destinations, type Destination } from './config';
 import { MIN, mins, sydneyParams } from './time';
 
 export type Direction = 'work' | 'home';
@@ -77,7 +77,7 @@ const at = (stop: ApiStop, kind: 'departure' | 'arrival') =>
 /** Minutes from the front door to the platform. */
 export const access = (station: Station) => station.driveMins + config.parkMins;
 
-export function parseJourney(journey: ApiJourney, station: Station, direction: Direction): Trip | null {
+export function parseJourney(journey: ApiJourney, station: Station, direction: Direction, city: Destination = destinations[0]): Trip | null {
   const legs = journey.legs.filter(l => !isWalk(l));
   if (!legs.length) return null;
   const first = legs[0];
@@ -100,8 +100,8 @@ export function parseJourney(journey: ApiJourney, station: Station, direction: D
     cancelled: legs.some(isCancelled),
     live: legs.some(l => l.isRealtimeControlled),
     delay: mins(depart - plannedDepart),
-    leave: depart - (toWork ? access(station) : config.walkMins) * MIN,
-    done: arrive + (toWork ? config.walkMins : access(station)) * MIN,
+    leave: depart - (toWork ? access(station) : city.walkMins) * MIN,
+    done: arrive + (toWork ? city.walkMins : access(station)) * MIN,
     legs: legs.map(l => {
       const legDepart = at(l.origin, 'departure');
       const legPlanned = Date.parse(l.origin.departureTimePlanned ?? '') || legDepart;
@@ -146,18 +146,18 @@ export const MAX_TRIPS = 10;
  * Trips for one station and direction. `from` is the earliest train departure wanted.
  * In "arrive by" mode the planner works backwards from the deadline instead.
  */
-export async function loadStation(station: Station, direction: Direction, from: number, plan: PlanQuery, count = MAX_TRIPS): Promise<Trip[]> {
+export async function loadStation(station: Station, direction: Direction, from: number, plan: PlanQuery, city: Destination = destinations[0], count = MAX_TRIPS): Promise<Trip[]> {
   const toWork = direction === 'work';
   const byDeadline = plan.mode === 'arrive' && toWork;
-  const when = byDeadline ? plan.at - config.walkMins * MIN : from;
+  const when = byDeadline ? plan.at - city.walkMins * MIN : from;
   const data = await api<{ journeys?: ApiJourney[] }>('trip', {
     depArrMacro: byDeadline ? 'arr' : 'dep',
-    type_origin: 'any', name_origin: toWork ? station.id : config.office.id,
-    type_destination: 'any', name_destination: toWork ? config.office.id : station.id,
+    type_origin: 'any', name_origin: toWork ? station.id : city.id,
+    type_destination: 'any', name_destination: toWork ? city.id : station.id,
     calcNumberOfTrips: String(count), TfNSWTR: 'true', ...sydneyParams(when),
   });
   return (data.journeys ?? [])
-    .map(j => parseJourney(j, station, direction))
+    .map(j => parseJourney(j, station, direction, city))
     .filter((t): t is Trip => t !== null && (byDeadline || t.depart >= from - MIN));
 }
 

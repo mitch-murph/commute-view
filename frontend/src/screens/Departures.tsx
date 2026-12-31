@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useNearView, useStartAtNext } from '../hooks';
 import { period, summarise } from '../alerts';
 import { LineBadge } from '../components/LineBadge';
 import { TripRow } from '../components/TripRow';
-import { config } from '../config';
+import { config, destinations } from '../config';
 import type { Commute } from '../data';
 import { clock, DAY, MIN, relative, shortDate } from '../time';
 import { pickBest, lineCode } from '../transit';
@@ -17,7 +17,8 @@ export function Departures({ c, now, selected }: Props) {
   const toWork = direction === 'work';
   const list = useStartAtNext(trips, now);
   const bottom = useNearView(c.loadMore, c.loadingMore);
-  const place = toWork ? ['Home', config.office.name] : [config.office.name, 'Home'];
+  const place = toWork ? ['Home', c.city.name] : [c.city.name, 'Home'];
+  const [picking, setPicking] = useState(false);
 
   const best = useMemo(() => pickBest(trips, c.plan, now), [trips, c.plan.mode, c.plan.at, now]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -119,9 +120,25 @@ export function Departures({ c, now, selected }: Props) {
             <input type="time" value={c.clockTime} onChange={e => e.target.value && c.setClockTime(e.target.value)} />
           </label>
         )}
-        <button className="route" onClick={c.swap} aria-label={`${place[0]} to ${place[1]}. Swap direction`}>
-          <span>{place[0]} → {place[1]}</span><span className="swap">⇅ Swap</span>
-        </button>
+        {picking && (
+          <div className="seg" role="group" aria-label="City station">
+            {destinations.map(d => (
+              <button key={d.id} aria-pressed={d.id === c.city.id} onClick={() => { c.setCity(d.id); setPicking(false); }}>{d.name}</button>
+            ))}
+          </div>
+        )}
+        <div className="route">
+          <button className="place" onClick={() => setPicking(p => !p)} aria-expanded={picking} aria-label={`${place[0]} to ${place[1]}. Change city station`}>
+            {place.map((name, i) => (
+              <Fragment key={name}>
+                {i > 0 && ' → '}
+                <span className={name === c.city.name && c.city !== destinations[0] ? 'elsewhere' : undefined}>{name}</span>
+              </Fragment>
+            ))}
+            <span className="muted">{picking ? ' ▴' : ' ▾'}</span>
+          </button>
+          <button className="swap" onClick={c.swap} aria-label="Swap direction">⇅ Swap</button>
+        </div>
       </div>
     </div>
   );

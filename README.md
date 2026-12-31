@@ -7,6 +7,7 @@ one is marked, and tapping a train shows every stop, the changes, with passed st
 - **Departures**: trains from your stations to the office (and back), one row per train, with
   live delays, cancellations, change warnings and a "leave by" countdown.
 - **Train detail**: all stops, change times, GET ON / CHANGE / GET OFF markers.
+- **City station**: tap the route to head somewhere other than the office; it goes back after an hour away.
 - **Homeward**: swap direction; pick which station the car is at.
 - **Leave now / Leave at / Arrive by**, service alerts, and upcoming bus replacements.
 - Light and dark follow the phone. Installs to the home screen and the app shell works offline
@@ -25,7 +26,7 @@ npm run dev                   # http://localhost:5173, also on your Wi-Fi for th
 
 Open the "Network" URL on your phone, then Share > Add to Home Screen.
 
-Your stations, drive times and office are in `frontend/src/config.ts`.
+Your stations, drive times and city destinations are in `frontend/src/config.ts`.
 
 Run these from `frontend/`:
 
